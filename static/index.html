@@ -1,0 +1,237 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#1d4ed8" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="心音助手" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="/manifest.webmanifest?v=20260419f" />
+  <link rel="stylesheet" href="/static/app.css?v=20260419f" />
+  <title>心音筛查助手</title>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-copy">
+        <h1>心音筛查助手</h1>
+      </div>
+    </header>
+
+    <main class="content">
+      <section id="homeView" class="view">
+        <article class="hero-card">
+          <h2>录一段心音，先做快速筛查</h2>
+          <p id="heroSummary" class="muted hero-summary">连接听诊器或麦克风后即可开始，分析通常几十秒内完成，结果仅作为筛查参考。</p>
+          <div class="hero-actions">
+            <button id="startDetectBtn" class="primary-btn">开始采集</button>
+            <button id="startChatBtn" class="secondary-btn">先问助手</button>
+          </div>
+          <div class="recent-strip">
+            <span>最近一次结果</span>
+            <strong id="lastResultLabel">暂无结果</strong>
+          </div>
+        </article>
+      </section>
+
+      <section id="recordView" class="view hidden">
+        <article class="panel panel-feature">
+          <div class="panel-head compact-head">
+            <div>
+              <h2>把探头放在心尖区（M 点）</h2>
+              <p class="muted helper-text">先安静 3 到 5 秒，探头贴稳后再开始录音。</p>
+            </div>
+          </div>
+          <img src="/static/mitral-tip.png" alt="心音采集位置示意图" class="tip-image" />
+        </article>
+
+        <article class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>选择录音设备</h3>
+              <p class="muted helper-text">推荐外接听诊器或 USB 麦克风，环境噪音会明显更低。</p>
+            </div>
+            <button id="refreshDevicesBtn" class="text-btn">刷新</button>
+          </div>
+
+          <select id="micSelect" class="select-field" aria-label="选择输入设备">
+            <option value="">正在读取设备...</option>
+          </select>
+
+          <div class="device-summary">
+            <div class="summary-row">
+              <span>当前设备</span>
+              <strong id="selectedMicLabel">尚未选择</strong>
+            </div>
+            <div class="summary-row">
+              <span>外接状态</span>
+              <strong id="otgState">待检测</strong>
+            </div>
+          </div>
+
+          <p id="micHelpText" class="muted helper-text">如果没看到外接设备，请重新插拔后再点一次刷新。</p>
+
+          <label class="toggle-row" for="sensitiveToggle">
+            <span>
+              <strong>高敏模式</strong>
+              <small>对可疑信号更敏感，宁可多提醒一次复测。</small>
+            </span>
+            <input id="sensitiveToggle" type="checkbox" />
+          </label>
+        </article>
+
+        <article class="panel recorder-panel">
+          <div class="recorder-ring" id="recorderRing">
+            <span>听心音</span>
+          </div>
+          <p id="recordingTimer" class="timer-text">00:00</p>
+          <div class="recorder-actions">
+            <button id="recordBtn" class="primary-btn">开始录音</button>
+            <button id="stopBtn" class="danger-btn hidden">停止录音</button>
+          </div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-head compact-head">
+            <div>
+              <h3>上传已有录音</h3>
+              <p class="muted helper-text">支持上传音频和视频，系统会自动提取音轨后分析。</p>
+            </div>
+          </div>
+
+          <label class="upload-box" for="fileInput">
+            <span>点击选择文件</span>
+            <small>建议上传 5 到 15 秒、噪音较低的片段。</small>
+            <input id="fileInput" type="file" accept="audio/*,video/*" hidden />
+          </label>
+
+          <div class="selected-box">
+            <div>
+              <p class="card-label">当前文件</p>
+              <p id="selectedMediaLabel" class="card-value small-value">暂无</p>
+            </div>
+            <button id="clearSelectedBtn" class="text-btn">清除</button>
+          </div>
+
+          <audio id="audioPreview" controls class="audio-preview hidden"></audio>
+          <button id="analyzeBtn" class="primary-btn full-width" disabled>开始分析</button>
+        </article>
+      </section>
+
+      <section id="analyzingView" class="view hidden">
+        <article class="panel analyzing-panel">
+          <div class="spinner"></div>
+          <h2>正在分析心音...</h2>
+          <p id="progressText" class="progress-text">0%</p>
+        </article>
+      </section>
+
+      <section id="resultView" class="view hidden">
+        <article class="result-card">
+          <p class="card-label">分析结果</p>
+          <h2 id="resultTitle">等待分析</h2>
+          <p id="resultConfidence" class="confidence-pill">置信度 0%</p>
+          <p id="resultSourceSummary" class="muted">完成采集后会在这里显示本次结果。</p>
+        </article>
+
+        <div class="grid-three">
+          <article class="info-card">
+            <p class="card-label">BPM</p>
+            <p id="metricBpm" class="card-value">--</p>
+          </article>
+          <article class="info-card">
+            <p class="card-label">时长</p>
+            <p id="metricDuration" class="card-value">--</p>
+          </article>
+          <article class="info-card">
+            <p class="card-label">质量</p>
+            <p id="metricQuality" class="card-value">--</p>
+          </article>
+        </div>
+
+        <article class="panel">
+          <p class="card-label">AI 解读</p>
+          <p id="aiSummary" class="result-text">暂无</p>
+          <p id="fusionNote" class="muted small-text"></p>
+        </article>
+
+        <article class="panel">
+          <p class="card-label">复测提醒</p>
+          <h3 id="llmAssistLabel">等待分析完成</h3>
+          <p id="llmAssistReason" class="result-text"></p>
+          <p id="llmAssistAdvice" class="result-text"></p>
+        </article>
+
+        <article class="panel">
+          <div class="panel-head">
+            <div>
+              <p class="card-label">频谱图</p>
+              <h3>心音可视化</h3>
+            </div>
+            <button id="openSpectrogramBtn" class="text-btn">放大</button>
+          </div>
+          <img id="spectrogramImg" class="spectrogram" alt="心音频谱图" />
+        </article>
+
+        <article class="panel">
+          <p class="card-label">关键指标</p>
+          <div id="findingsList" class="findings-list"></div>
+        </article>
+
+        <article class="panel">
+          <p class="card-label">建议</p>
+          <div id="recommendationList" class="recommendation-list"></div>
+        </article>
+
+        <div class="stack-actions">
+          <button id="resultGoChatBtn" class="secondary-btn">继续提问</button>
+          <button id="newCheckBtn" class="primary-btn">重新采集</button>
+        </div>
+      </section>
+
+      <section id="chatView" class="view hidden">
+        <article class="panel chat-intro">
+          <p class="card-label">心音助手</p>
+          <h2>有问题就直接问</h2>
+          <p class="muted helper-text">采集方式、结果解读、复测建议都可以问。</p>
+        </article>
+
+        <article class="panel chat-panel">
+          <div id="chatMessages" class="chat-messages"></div>
+        </article>
+
+        <article class="panel chat-composer">
+          <div class="quick-questions">
+            <button class="chip-btn quick-question">麦克风该放哪里？</button>
+            <button class="chip-btn quick-question">这个结果需要复测吗？</button>
+            <button class="chip-btn quick-question">什么情况要去医院复查？</button>
+          </div>
+          <div class="chat-input-row">
+            <input id="chatInput" type="text" maxlength="800" placeholder="输入你的问题..." />
+            <button id="chatSendBtn" class="primary-btn">发送</button>
+          </div>
+        </article>
+      </section>
+    </main>
+
+    <nav class="bottom-nav">
+      <button id="navHome" class="nav-btn active">首页</button>
+      <button id="navRecord" class="nav-btn">采集</button>
+      <button id="navChat" class="nav-btn">助手</button>
+    </nav>
+
+    <button id="dogAssistantBtn" class="floating-dog" type="button" aria-label="打开心音助手">
+      <img class="dog-icon" src="/static/dog-assistant.gif" alt="" />
+      <span class="dog-badge">问我</span>
+    </button>
+  </div>
+
+  <dialog id="imageDialog" class="image-dialog">
+    <img id="dialogImage" alt="放大的心音频谱图" />
+  </dialog>
+
+  <script src="/static/app.js?v=20260419f" defer></script>
+</body>
+</html>

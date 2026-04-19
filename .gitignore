@@ -1,0 +1,20 @@
+﻿# secrets
+.heart_secrets
+*.pem
+*.key
+
+# python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# local generated files
+static/generated/
+
+# local tools/docs
+.qoder/
+
+# local temp/log
+*.log
+.DS_Store
+Thumbs.db
